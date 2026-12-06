@@ -254,6 +254,7 @@ async function enterApp() {
     const conv = S.conversations.find((c) => c.id === m.conversation_id);
     notify(conv?.title || 'Νέο μήνυμα', previewText(m), m.conversation_id);
     playPing();
+    try { navigator.vibrate?.(80); } catch {}
   });
 
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { auth.touch(); if (S.activeConv) chat.markRead(S.activeConv.id); } });
@@ -376,6 +377,7 @@ async function openConversation(convId) {
       const full = (await chat.getMessage(mIns.id)) || mIns;
       const wasBottom = atBottom();
       appendMessage(full, wasBottom);
+      if (full.sender_id !== S.me.id) playIncoming();
       if (!wasBottom && full.sender_id !== S.me.id) { unseenNew++; showScrollBtn(true); }
       chat.markRead(convId);
     },
@@ -542,7 +544,7 @@ async function sendText() {
   const rt = replyTarget; clearReplyBar();
   try {
     const m = await chat.sendMessage(S.activeConv.id, { content: text, type: 'text', reply_to: rt });
-    appendMessage(m, true);
+    appendMessage(m, true); playSent();
   } catch (e) { toast('Δεν στάλθηκε: ' + e.message); input.value = text; }
 }
 
@@ -687,22 +689,38 @@ function notify(title, body, convId) {
 }
 
 let audioCtx = null;
-function playPing() {
+function soundOn() { try { return localStorage.getItem('yoli-sound') !== 'off'; } catch { return true; } }
+function toggleSound() {
+  const next = soundOn() ? 'off' : 'on';
+  try { localStorage.setItem('yoli-sound', next); } catch {}
+  $('sidebar-menu').classList.add('hidden');
+  if (next === 'on') playIncoming();
+  toast(next === 'on' ? '🔊 Ήχος μηνυμάτων: Ναι' : '🔇 Ήχος μηνυμάτων: Όχι');
+}
+function _tones(seq) {
+  if (!soundOn()) return;
   try {
     audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
     const t = audioCtx.currentTime;
-    [880, 1320].forEach((f, i) => {
+    seq.forEach(([f, start, dur, vol]) => {
       const o = audioCtx.createOscillator(), g = audioCtx.createGain();
       o.type = 'sine'; o.frequency.value = f;
       o.connect(g); g.connect(audioCtx.destination);
-      const s = t + i * 0.12;
+      const s = t + start;
       g.gain.setValueAtTime(0.0001, s);
-      g.gain.exponentialRampToValueAtTime(0.15, s + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, s + 0.18);
-      o.start(s); o.stop(s + 0.2);
+      g.gain.exponentialRampToValueAtTime(vol, s + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, s + dur);
+      o.start(s); o.stop(s + dur + 0.03);
     });
   } catch {}
 }
+// Ειδοποίηση (εκτός συζήτησης) — δίτονο «ding-dong»
+function playPing() { _tones([[880, 0, 0.18, 0.16], [1320, 0.12, 0.22, 0.16]]); }
+// Εισερχόμενο μέσα στη συζήτηση — διακριτικό «τικ»
+function playIncoming() { _tones([[1660, 0, 0.12, 0.09]]); }
+// Αποστολή — πολύ απαλό
+function playSent() { _tones([[1200, 0, 0.08, 0.05]]); }
 
 // ============================================================
 //  APP UI WIRING
@@ -733,6 +751,7 @@ function wireAppUI() {
     if (act === 'install') installApp();
     if (act === 'invite') openInvite();
     if (act === 'push') enablePush();
+    if (act === 'sound') toggleSound();
   });
 
   // SOS / Έκτακτη ανάγκη
