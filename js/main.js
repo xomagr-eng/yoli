@@ -229,6 +229,7 @@ async function enterApp() {
   try { scheduleReminders(await chat.listMeetings()); } catch {}
   push.autoEnable();
   handleInviteParam();
+  handleShortcutParam();
 
   // realtime: ανανέωσε λίστα + ειδοποίηση σε κάθε νέο μήνυμα
   chat.unsubscribe(S.listChannel);
@@ -1884,6 +1885,13 @@ async function openInvite() {
     await loadScript('https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js');
     window.QRCode.toCanvas($('invite-qr'), inviteLink, { width: 200, margin: 1 });
   } catch {}
+}
+function handleShortcutParam() {
+  let s = null;
+  try { s = new URL(location.href).searchParams.get('shortcut'); } catch {}
+  if (s === 'new') openPeople('chat');
+  else if (s === 'sos') openSos();
+  if (s) { try { history.replaceState({}, '', location.pathname); } catch {} }
 }
 async function handleInviteParam() {
   let id = null;
