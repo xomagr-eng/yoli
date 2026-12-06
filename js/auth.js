@@ -8,12 +8,21 @@ export const auth = {
     return data?.user ?? null;
   },
 
+  /** Η διεύθυνση της ίδιας της εφαρμογής (φάκελος), για redirect επιβεβαίωσης email.
+   *  π.χ. https://xomagr-eng.github.io/yoli/  ή  http://localhost:5250/  */
+  appUrl() {
+    return location.origin + location.pathname.replace(/[^/]*$/, '');
+  },
+
   /** Εγγραφή με email + κωδικό + όνομα + (προαιρετικά) κινητό */
   async signUp(email, password, displayName, phone = null) {
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
-      options: { data: { display_name: displayName, phone } },
+      options: {
+        data: { display_name: displayName, phone },
+        emailRedirectTo: this.appUrl(),   // ο σύνδεσμος επιβεβαίωσης γυρνάει ΣΤΟ Yoli, όχι στη ρίζα
+      },
     });
     if (error) throw error;
     // αν υπάρχει ήδη session (χωρίς επιβεβαίωση email), γράψε το τηλέφωνο στο προφίλ
