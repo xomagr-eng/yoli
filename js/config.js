@@ -6,8 +6,8 @@
 
 export const CONFIG = {
   // --- Supabase (από Project Settings → API) ---
-  SUPABASE_URL:      'ΒΑΛΕ_ΕΔΩ_ΤΟ_PROJECT_URL',        // π.χ. https://abcd1234.supabase.co
-  SUPABASE_ANON_KEY: 'ΒΑΛΕ_ΕΔΩ_ΤΟ_ANON_PUBLIC_KEY',    // το "anon public" key (ασφαλές για client)
+  SUPABASE_URL:      'https://cxiyovbcngbtneskjsvf.supabase.co',
+  SUPABASE_ANON_KEY: 'sb_publishable_ynILC2Rr3EiRyfGgRUlJBA_nrG7lHe6',   // publishable (δημόσιο/ασφαλές με RLS)
 
   // --- Push με κλειστό app (προαιρετικό — δες SETUP.md «Push») ---
   VAPID_PUBLIC_KEY: '',   // το δημόσιο VAPID key· άφησέ το κενό αν δεν έχεις στήσει push

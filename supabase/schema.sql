@@ -63,6 +63,18 @@ create table if not exists public.conversation_members (
 );
 create index if not exists idx_members_user on public.conversation_members(user_id);
 
+-- ============================================================
+--  HELPER: είναι ο τρέχων χρήστης μέλος της συνομιλίας;
+--  (ΠΡΕΠΕΙ να οριστεί ΠΡΙΝ από τα policies που τη χρησιμοποιούν)
+-- ============================================================
+create or replace function public.is_member(conv uuid)
+returns boolean language sql security definer set search_path = public stable as $$
+  select exists (
+    select 1 from public.conversation_members
+    where conversation_id = conv and user_id = auth.uid()
+  );
+$$;
+
 -- ---------- 4. MESSAGES ----------
 create table if not exists public.messages (
   id              uuid primary key default gen_random_uuid(),
@@ -131,18 +143,6 @@ end; $$;
 drop trigger if exists on_message_insert on public.messages;
 create trigger on_message_insert after insert on public.messages
   for each row execute function public.bump_conversation();
-
--- ============================================================
---  HELPER: είναι ο τρέχων χρήστης μέλος της συνομιλίας;
---  (security definer -> αποφεύγει άπειρη αναδρομή στα RLS policies)
--- ============================================================
-create or replace function public.is_member(conv uuid)
-returns boolean language sql security definer set search_path = public stable as $$
-  select exists (
-    select 1 from public.conversation_members
-    where conversation_id = conv and user_id = auth.uid()
-  );
-$$;
 
 -- ============================================================
 --  ROW LEVEL SECURITY
