@@ -122,6 +122,7 @@
         <button data-action="profile">👤 Το προφίλ μου</button>
         <button data-action="invite">🔗 Πρόσκληση (link/QR)</button>
         <button data-action="sound">🔊 Ήχος μηνυμάτων</button>
+        <button data-action="melody">🎵 Μελωδία ειδοποίησης</button>
         <button data-action="push" id="menu-push">🔔 Ειδοποιήσεις push</button>
         <button data-action="install" id="menu-install" class="hidden">📲 Εγκατάσταση εφαρμογής</button>
         <button data-action="meetings">📅 Συναντήσεις</button>
@@ -191,7 +192,14 @@
       <input type="search" id="people-search" class="modal-search" placeholder="Αναζήτηση ονόματος…" />
       <label class="field field-group-name hidden">
         <span>Όνομα ομάδας</span>
-        <input type="text" id="group-name" placeholder="π.χ. Οικογένεια" />
+        <div class="group-presets" id="group-presets">
+          <button type="button" class="chip" data-name="Οικογένεια">👨‍👩‍👧‍👦 Οικογένεια</button>
+          <button type="button" class="chip" data-name="Φίλοι">😊 Φίλοι</button>
+          <button type="button" class="chip" data-name="Δουλειά">💼 Δουλειά</button>
+          <button type="button" class="chip" data-name="Γειτονιά">🏘️ Γειτονιά</button>
+          <button type="button" class="chip" data-name="Πλατεία">🌳 Πλατεία</button>
+        </div>
+        <input type="text" id="group-name" placeholder="π.χ. Οικογένεια — ή διάλεξε πιο πάνω" />
       </label>
       <div class="people-list" id="people-list"></div>
       <button class="btn-primary hidden" id="btn-create-group">Δημιουργία ομάδας</button>
@@ -270,7 +278,20 @@
 
         <h4 class="theme-sec">🖼️ Φόντο συνομιλίας</h4>
         <div class="bg-grid" id="bg-grid"></div>
+        <input type="file" id="bg-upload-input" accept="image/*" hidden />
       </div>
+    </div>
+  </div>
+
+  <!-- ============ MODAL: μελωδία ειδοποίησης ============ -->
+  <div class="modal-overlay hidden" id="melody-modal">
+    <div class="modal">
+      <header class="modal-head">
+        <h3>🎵 Μελωδία ειδοποίησης</h3>
+        <button class="icon-btn" id="btn-close-melody">✕</button>
+      </header>
+      <p class="theme-hint">Πάτησε μια μελωδία για ακρόαση — επιλέγεται αυτόματα.</p>
+      <div class="melody-list" id="melody-list"></div>
     </div>
   </div>
 

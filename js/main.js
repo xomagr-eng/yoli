@@ -36,8 +36,11 @@ const CHAT_BGS = [
   { id: 'bubbles', name: 'Φούσκες' },
 ];
 function currentChatBg() { try { return localStorage.getItem('yoli-chat-bg') || 'dots'; } catch { return 'dots'; } }
+function chatBgImg() { try { return localStorage.getItem('yoli-chat-bg-img') || ''; } catch { return ''; } }
 function applyChatBg(id) {
   const m = document.getElementById('messages');
+  if (id === 'custom' && !chatBgImg()) id = 'dots';
+  if (id === 'custom') document.body.style.setProperty('--chat-bg-img', `url("${chatBgImg()}")`);
   if (m) m.dataset.bg = id;
   try { localStorage.setItem('yoli-chat-bg', id); } catch {}
 }
@@ -715,12 +718,63 @@ function _tones(seq) {
     });
   } catch {}
 }
-// Ειδοποίηση (εκτός συζήτησης) — δίτονο «ding-dong»
-function playPing() { _tones([[880, 0, 0.18, 0.16], [1320, 0.12, 0.22, 0.16]]); }
+// ---- Μελωδίες ειδοποίησης (ο χρήστης διαλέγει) ----
+// [συχνότητα Hz, έναρξη s, διάρκεια s, ένταση]
+const MELODIES = [
+  { id: 'dingdong', name: '🔔 Ντιν-ντον', seq: [[880, 0, 0.18, 0.16], [1320, 0.12, 0.22, 0.16]] },
+  { id: 'chime',    name: '🎐 Κουδουνάκι', seq: [[1047, 0, 0.14, 0.13], [1319, 0.1, 0.14, 0.13], [1568, 0.2, 0.26, 0.14]] },
+  { id: 'pop',      name: '🫧 Ποπ',        seq: [[520, 0, 0.07, 0.14], [990, 0.05, 0.1, 0.14]] },
+  { id: 'bells',    name: '✨ Καμπανάκια',  seq: [[1319, 0, 0.1, 0.12], [1760, 0.12, 0.1, 0.12], [1319, 0.24, 0.1, 0.1], [2093, 0.34, 0.3, 0.13]] },
+  { id: 'marimba',  name: '🎵 Μαρίμπα',    seq: [[784, 0, 0.12, 0.14], [1047, 0.12, 0.12, 0.14], [1319, 0.24, 0.28, 0.15]] },
+  { id: 'happy',    name: '😊 Χαρούμενο',  seq: [[659, 0, 0.1, 0.14], [784, 0.1, 0.1, 0.14], [988, 0.2, 0.1, 0.14], [1319, 0.3, 0.3, 0.15]] },
+  { id: 'soft',     name: '🌙 Απαλό',      seq: [[587, 0, 0.3, 0.1], [880, 0.15, 0.4, 0.1]] },
+];
+function currentMelody() { try { return localStorage.getItem('yoli-melody') || 'dingdong'; } catch { return 'dingdong'; } }
+function melodySeq(id) { return (MELODIES.find((m) => m.id === id) || MELODIES[0]).seq; }
+// Ειδοποίηση (εκτός συζήτησης) — επιλεγμένη μελωδία
+function playPing() { _tones(melodySeq(currentMelody())); }
 // Εισερχόμενο μέσα στη συζήτηση — διακριτικό «τικ»
 function playIncoming() { _tones([[1660, 0, 0.12, 0.09]]); }
 // Αποστολή — πολύ απαλό
 function playSent() { _tones([[1200, 0, 0.08, 0.05]]); }
+
+// Προεπισκόπηση μελωδίας (αγνοεί το mute για το preview)
+function previewMelody(seq) {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const t = audioCtx.currentTime;
+    seq.forEach(([f, start, dur, vol]) => {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = 'sine'; o.frequency.value = f; o.connect(g); g.connect(audioCtx.destination);
+      const s = t + start;
+      g.gain.setValueAtTime(0.0001, s);
+      g.gain.exponentialRampToValueAtTime(vol, s + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, s + dur);
+      o.start(s); o.stop(s + dur + 0.03);
+    });
+  } catch {}
+}
+function openMelodyModal() {
+  $('sidebar-menu').classList.add('hidden');
+  renderMelodyList();
+  $('melody-modal').classList.remove('hidden');
+}
+function renderMelodyList() {
+  const cur = currentMelody();
+  const box = $('melody-list');
+  box.innerHTML = MELODIES.map((m) =>
+    `<button type="button" class="melody-row ${m.id === cur ? 'selected' : ''}" data-id="${m.id}">
+      <span class="melody-name">${m.name}</span>
+      <span class="melody-play">▶</span>
+    </button>`).join('');
+  box.querySelectorAll('.melody-row').forEach((el) => el.addEventListener('click', () => {
+    const id = el.dataset.id;
+    try { localStorage.setItem('yoli-melody', id); } catch {}
+    previewMelody(melodySeq(id));
+    renderMelodyList();
+  }));
+}
 
 // ============================================================
 //  APP UI WIRING
@@ -752,7 +806,9 @@ function wireAppUI() {
     if (act === 'invite') openInvite();
     if (act === 'push') enablePush();
     if (act === 'sound') toggleSound();
+    if (act === 'melody') openMelodyModal();
   });
+  $('btn-close-melody').addEventListener('click', () => $('melody-modal').classList.add('hidden'));
 
   // SOS / Έκτακτη ανάγκη
   $('btn-sos').addEventListener('click', openSos);
@@ -884,6 +940,7 @@ function wireTheme() {
     renderThemeGrid();
     toast('Το δικό σου θέμα εφαρμόστηκε');
   });
+  $('bg-upload-input').addEventListener('change', (e) => { onBgUpload(e.target.files[0]); e.target.value = ''; });
 }
 
 function openThemeModal() {
@@ -901,15 +958,46 @@ function openThemeModal() {
 function renderBgGrid() {
   const cur = currentChatBg();
   const grid = $('bg-grid');
-  grid.innerHTML = CHAT_BGS.map((b) =>
+  const img = chatBgImg();
+  let html = CHAT_BGS.map((b) =>
     `<div class="bg-card ${b.id === cur ? 'selected' : ''}" data-id="${b.id}">
       <div class="bg-sw bgp" data-bg="${b.id}"></div>
       <div class="bg-name">${b.name}</div>
     </div>`).join('');
+  if (img) {
+    html += `<div class="bg-card ${cur === 'custom' ? 'selected' : ''}" data-id="custom">
+      <div class="bg-sw" style="background:url('${esc(img)}') center/cover;"></div>
+      <div class="bg-name">Δική μου</div>
+    </div>`;
+  }
+  html += `<div class="bg-card bg-upload" data-upload="1">
+      <div class="bg-sw bg-upload-sw">＋</div>
+      <div class="bg-name">Ανέβασε εικόνα</div>
+    </div>`;
+  grid.innerHTML = html;
   grid.querySelectorAll('.bg-card').forEach((el) => el.addEventListener('click', () => {
+    if (el.dataset.upload) { $('bg-upload-input').click(); return; }
     applyChatBg(el.dataset.id);
     renderBgGrid();
   }));
+}
+
+async function onBgUpload(file) {
+  if (!file) return;
+  if (!file.type.startsWith('image/')) return toast('Διάλεξε εικόνα');
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); });
+    const maxW = 1280, scale = Math.min(1, maxW / img.width);
+    const c = document.createElement('canvas');
+    c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(img.src);
+    const dataUrl = c.toDataURL('image/jpeg', 0.82);
+    localStorage.setItem('yoli-chat-bg-img', dataUrl);
+    applyChatBg('custom');
+    renderBgGrid();
+    toast('🖼️ Το φόντο ορίστηκε');
+  } catch (e) { toast('Σφάλμα: ' + (e.message || 'δεν αποθηκεύτηκε')); }
 }
 
 function renderThemeGrid() {
@@ -941,6 +1029,7 @@ async function openPeople(mode) {
   $('people-search').value = '';
   document.querySelector('.field-group-name').classList.toggle('hidden', mode !== 'group');
   $('btn-create-group').classList.toggle('hidden', mode !== 'group');
+  if (mode === 'group') { $('group-name').value = ''; wireGroupPresets(); }
   $('people-modal').classList.remove('hidden');
   $('people-list').innerHTML = '<div class="conv-empty-state">Φόρτωση…</div>';
   try { allPeople = await chat.listPeople(); } catch (e) { toast(e.message); }
@@ -974,6 +1063,19 @@ async function onPersonClick(userId) {
     await loadConversations();
     await openConversation(convId);
   } catch (e) { toast('Σφάλμα: ' + e.message); }
+}
+
+let _presetsWired = false;
+function wireGroupPresets() {
+  const box = $('group-presets');
+  if (!box || _presetsWired) return;
+  _presetsWired = true;
+  box.querySelectorAll('.chip').forEach((el) => el.addEventListener('click', () => {
+    $('group-name').value = el.dataset.name;
+    box.querySelectorAll('.chip').forEach((c) => c.classList.remove('active'));
+    el.classList.add('active');
+    $('group-name').focus();
+  }));
 }
 
 async function createGroup() {
