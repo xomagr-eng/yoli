@@ -283,4 +283,17 @@ drop policy if exists att_delete on storage.objects;
 create policy att_delete on storage.objects for delete to authenticated
   using (bucket_id = 'attachments');
 
+-- ============================================================
+--  GRANTS — κανονικά δικαιώματα ρόλων Supabase
+--  (Η πρόσβαση στα δεδομένα ελέγχεται από το RLS· χωρίς αυτά τα grants
+--   βγαίνει «permission denied for table …» ακόμη κι όταν το RLS επιτρέπει.)
+-- ============================================================
+grant usage on schema public to anon, authenticated, service_role;
+grant all on all tables in schema public to anon, authenticated, service_role;
+grant all on all sequences in schema public to anon, authenticated, service_role;
+grant all on all functions in schema public to anon, authenticated, service_role;
+alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
+alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
+
 -- Τέλος schema.
