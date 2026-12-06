@@ -124,6 +124,8 @@ body[data-theme="light"] .config-warning { background: #fff4e5; color: #7a4a12; 
 .auth-error { background: #401a1a; color: #ff9d9d; padding: 10px; border-radius: var(--radius-sm); font-size: .85rem; margin-bottom: 12px; }
 body[data-theme="light"] .auth-error { background: #ffe5e5; color: #b3261e; }
 .auth-footer { color: var(--text-dim); font-size: .75rem; text-align: center; }
+.auth-install { margin: 2px auto 14px; display: block; background: var(--brand); color: #fff; border: none; padding: 13px 22px; border-radius: var(--radius-sm); font-size: 1rem; font-weight: 700; box-shadow: var(--shadow); }
+.auth-install:active { transform: scale(.97); }
 
 /* Κουμπί θέματος στην αρχική οθόνη */
 .theme-fab {

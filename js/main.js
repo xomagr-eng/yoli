@@ -131,15 +131,25 @@ function setupInstallPrompt() {
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault(); deferredPrompt = e;
     $('menu-install')?.classList.remove('hidden');
+    $('auth-install')?.classList.remove('hidden');
   });
   window.addEventListener('appinstalled', () => {
-    deferredPrompt = null; $('menu-install')?.classList.add('hidden'); toast('Εγκαταστάθηκε! 🎉');
+    deferredPrompt = null;
+    $('menu-install')?.classList.add('hidden');
+    $('auth-install')?.classList.add('hidden');
+    toast('Εγκαταστάθηκε! 🎉');
   });
+  $('auth-install')?.addEventListener('click', installApp);
 }
 async function installApp() {
-  if (!deferredPrompt) return toast('Άνοιξε το μενού του browser → «Προσθήκη στην αρχική οθόνη»');
+  if (!deferredPrompt) {
+    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    return toast(ios ? 'Safari → Μοιρασμός → «Προσθήκη στην Αρχική οθόνη»' : 'Μενού browser → «Εγκατάσταση» / «Προσθήκη στην αρχική οθόνη»');
+  }
   deferredPrompt.prompt(); await deferredPrompt.userChoice;
-  deferredPrompt = null; $('menu-install')?.classList.add('hidden');
+  deferredPrompt = null;
+  $('menu-install')?.classList.add('hidden');
+  $('auth-install')?.classList.add('hidden');
 }
 
 // ---- Κατάσταση σύνδεσης ----
@@ -303,7 +313,7 @@ function renderConversations() {
 
 function updateTitleBadge() {
   const total = S.conversations.reduce((n, c) => n + (c.id === S.activeConv?.id ? 0 : (c.unread || 0)), 0);
-  document.title = (total > 0 ? `(${total}) ` : '') + 'Yoli — Δωρεάν μηνύματα για την οικογένεια';
+  document.title = (total > 0 ? `(${total}) ` : '') + 'Yoli — Δωρεάν μηνύματα για όλους';
 }
 
 function previewText(m) {
@@ -1902,7 +1912,7 @@ async function handleInviteParam() {
 }
 
 const OB_SLIDES = [
-  { logo: true, h: 'Καλώς ήρθες στο Yoli', p: 'Δωρεάν μηνύματα, κλήσεις και μελέτη μαζί — για την οικογένεια. Χωρίς διαφημίσεις, χωρίς παρακολούθηση.' },
+  { logo: true, h: 'Καλώς ήρθες στο Yoli', p: 'Δωρεάν μηνύματα, κλήσεις και μελέτη μαζί — για όλους. Χωρίς διαφημίσεις, χωρίς παρακολούθηση.' },
   { emoji: '📚', h: 'Μελετήστε μαζί', p: 'Ανοίξτε το ίδιο βιβλίο, μιλήστε με βίντεο, γράψτε στον κοινό πίνακα και κάντε κουίζ — όλα ζωντανά.' },
   { emoji: '🆘', h: 'Ασφάλεια για τα παιδιά', p: 'Κουμπί SOS με ζωντανή θέση, γονικός έλεγχος και ειδοποιήσεις — για ήσυχο μυαλό.' },
   { emoji: '🔒', h: 'Τα δεδομένα είναι δικά σου', p: 'Επιβεβαιώσεις ανάγνωσης, «τελευταία φορά online» και ιδιωτικότητα που ελέγχεις εσύ.' },
