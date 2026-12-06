@@ -15,12 +15,26 @@ export const storage = {
     if (error) throw error;
 
     const { data } = supabase.storage.from('attachments').getPublicUrl(path);
+    const t = (file.type || '');
     return {
       url: data.publicUrl,
       name: file.name,
       size: file.size,
-      isImage: (file.type || '').startsWith('image/'),
-      isAudio: (file.type || '').startsWith('audio/'),
+      isImage: t.startsWith('image/'),
+      isAudio: t.startsWith('audio/'),
+      isVideo: t.startsWith('video/'),
     };
+  },
+
+  /** Ανέβασε εικόνα προφίλ (avatar), επέστρεψε public URL */
+  async uploadAvatar(blob, ext = 'jpg') {
+    const me = await auth.currentUser();
+    const path = `avatars/${me.id}/${Date.now()}.${ext}`;
+    const { error } = await supabase.storage
+      .from('attachments')
+      .upload(path, blob, { cacheControl: '3600', upsert: true, contentType: blob.type || 'image/jpeg' });
+    if (error) throw error;
+    const { data } = supabase.storage.from('attachments').getPublicUrl(path);
+    return data.publicUrl;
   },
 };

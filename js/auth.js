@@ -8,14 +8,18 @@ export const auth = {
     return data?.user ?? null;
   },
 
-  /** Εγγραφή με email + κωδικό + όνομα εμφάνισης */
-  async signUp(email, password, displayName) {
+  /** Εγγραφή με email + κωδικό + όνομα + (προαιρετικά) κινητό */
+  async signUp(email, password, displayName, phone = null) {
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
-      options: { data: { display_name: displayName } },
+      options: { data: { display_name: displayName, phone } },
     });
     if (error) throw error;
+    // αν υπάρχει ήδη session (χωρίς επιβεβαίωση email), γράψε το τηλέφωνο στο προφίλ
+    if (data?.session && phone) {
+      try { await supabase.from('profiles').update({ phone }).eq('id', data.user.id); } catch {}
+    }
     return data;
   },
 

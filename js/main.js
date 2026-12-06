@@ -170,6 +170,7 @@ function wireAuthUI() {
       $('au-submit').textContent = mode === 'login' ? 'Σύνδεση' : 'Εγγραφή';
       $('au-pass').autocomplete = mode === 'login' ? 'current-password' : 'new-password';
       document.querySelector('.field-name').classList.toggle('hidden', mode !== 'signup');
+      document.querySelector('.field-phone').classList.toggle('hidden', mode !== 'signup');
     });
   });
 
@@ -178,12 +179,14 @@ function wireAuthUI() {
     const email = $('au-email').value.trim();
     const pass = $('au-pass').value;
     const name = $('au-name').value.trim();
+    const phone = $('au-phone').value.trim();
     const err = $('auth-error'); err.classList.add('hidden');
     $('au-submit').disabled = true; $('au-submit').textContent = '…';
     try {
       if (mode === 'signup') {
         if (!name) throw new Error('Γράψε το όνομά σου');
-        const res = await auth.signUp(email, pass, name);
+        if (!phone) throw new Error('Γράψε το κινητό σου τηλέφωνο');
+        const res = await auth.signUp(email, pass, name, phone);
         if (!res.session) { toast('Έλεγξε το email σου για επιβεβαίωση (αν είναι ενεργή).'); }
       } else {
         await auth.signIn(email, pass);
@@ -317,7 +320,8 @@ function updateTitleBadge() {
 }
 
 function previewText(m) {
-  if (m.type === 'image') return '📷 Φωτογραφία';
+  if (m.type === 'video' || /\.(mp4|webm|mov|m4v|ogv)$/i.test(m.attachment_name || '')) return '🎬 Βίντεο';
+  if (m.type === 'image') return (m.attachment_name || '').toLowerCase().endsWith('.gif') ? '🎞️ GIF' : '📷 Φωτογραφία';
   if (m.type === 'file') return '📎 Αρχείο';
   if (m.type === 'audio') return '🎵 Ηχητικό';
   if (m.type === 'call') return '📞 Κλήση';
@@ -458,6 +462,9 @@ function bubbleHtml(m) {
     if (m.content) body += `<div>${esc(m.content)}</div>`;
   } else if (m.type === 'audio' && m.attachment_url) {
     body = `<audio controls preload="metadata" src="${esc(m.attachment_url)}"></audio>`;
+  } else if (m.attachment_url && (m.type === 'video' || /\.(mp4|webm|mov|m4v|ogv)$/i.test(m.attachment_name || ''))) {
+    body = `<video class="attach-video" controls preload="metadata" src="${esc(m.attachment_url)}"></video>`;
+    if (m.content) body += `<div>${esc(m.content)}</div>`;
   } else if (m.type === 'file' && m.attachment_url) {
     body = `<a class="attach-file" href="${esc(m.attachment_url)}" target="_blank" download>
       <span class="fi">${fileIcon(m.attachment_name)}</span>
@@ -601,6 +608,7 @@ function showTyping(p) {
 
 async function sendAttachment(file) {
   if (!S.activeConv) return;
+  if (file.size > 50 * 1024 * 1024) return toast('Πολύ μεγάλο αρχείο (όριο ~50MB). Στείλε μικρότερο βίντεο.');
   toast('Ανέβασμα…');
   try {
     const up = await storage.upload(file, S.activeConv.id);
@@ -749,6 +757,8 @@ function wireAppUI() {
   $('btn-close-profile').addEventListener('click', () => $('profile-modal').classList.add('hidden'));
   $('btn-save-profile').addEventListener('click', saveProfile);
   $('pf-showabout').addEventListener('click', (e) => { pfShowAbout = !pfShowAbout; e.currentTarget.classList.toggle('on', pfShowAbout); });
+  $('pf-upload-btn').addEventListener('click', () => $('pf-upload-input').click());
+  $('pf-upload-input').addEventListener('change', (e) => { if (e.target.files[0]) uploadProfilePhoto(e.target.files[0]); e.target.value = ''; });
   $('pf-receipts').addEventListener('click', (e) => { pfReceipts = !pfReceipts; e.currentTarget.classList.toggle('on', pfReceipts); });
   $('pf-lastseen').addEventListener('click', (e) => { pfLastSeen = !pfLastSeen; e.currentTarget.classList.toggle('on', pfLastSeen); });
   // Στοιχεία μηνύματος (ποιος/πότε είδε)
@@ -966,6 +976,7 @@ let pickedAvatar = null;
 let pfShowAbout = true, pfReceipts = true, pfLastSeen = true;
 function openProfile() {
   $('pf-name').value = S.me.display_name || '';
+  $('pf-phone').value = S.me.phone || '';
   $('pf-about').value = S.me.about || '';
   pickedAvatar = S.me.avatar_url || null;
   pfShowAbout = S.me.show_about !== false;
@@ -1007,6 +1018,7 @@ async function saveProfile() {
   try {
     S.me = await auth.updateProfile({
       display_name: $('pf-name').value.trim(),
+      phone: $('pf-phone').value.trim(),
       about: $('pf-about').value.trim(),
       avatar_url: pickedAvatar,
       show_about: pfShowAbout,
@@ -1019,6 +1031,28 @@ async function saveProfile() {
     await loadConversations();
     toast('Αποθηκεύτηκε');
   } catch (e) { toast(e.message); }
+}
+
+// ---- Ανέβασμα δικής σου φωτό προφίλ ----
+async function resizeImage(file, size = 320) {
+  const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); });
+  const s = Math.min(img.width, img.height);
+  const c = document.createElement('canvas'); c.width = size; c.height = size;
+  c.getContext('2d').drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, size, size);
+  URL.revokeObjectURL(img.src);
+  return await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.85));
+}
+async function uploadProfilePhoto(file) {
+  if (!file.type.startsWith('image/')) return toast('Διάλεξε εικόνα');
+  toast('Ανέβασμα φωτό…');
+  try {
+    const blob = await resizeImage(file, 320);
+    const url = await storage.uploadAvatar(blob, 'jpg');
+    pickedAvatar = url;
+    $('pf-avatar-current').innerHTML = `<img src="${esc(url)}" alt="">`;
+    renderAvatarGrid();
+    toast('Έτοιμη — πάτα «Αποθήκευση»');
+  } catch (e) { toast('Αποτυχία: ' + e.message); }
 }
 
 // ---- Στοιχεία μηνύματος: ποιος & πότε το είδε ----
@@ -1073,7 +1107,8 @@ async function openContactProfile(user) {
   try { p = (await chat.getProfile(user.id)) || user; } catch {}
   const about = (p.show_about === false) ? '' : (p.about || '');
   const pres = presenceText(p);
-  body.innerHTML = `<div class="contact-hero"><div class="avatar avatar-lg">${avatarInner(p.avatar_url, p.display_name)}</div><h2>${esc(p.display_name || 'Χρήστης')}</h2>${pres ? `<p>${esc(pres)}</p>` : ''}<p>${esc(about)}</p></div>`;
+  const tel = p.phone ? `<p><a class="msg-link" href="tel:${esc(String(p.phone).replace(/\s+/g, ''))}">📞 ${esc(p.phone)}</a></p>` : '';
+  body.innerHTML = `<div class="contact-hero"><div class="avatar avatar-lg">${avatarInner(p.avatar_url, p.display_name)}</div><h2>${esc(p.display_name || 'Χρήστης')}</h2>${pres ? `<p>${esc(pres)}</p>` : ''}${tel}<p>${esc(about)}</p></div>`;
   $('contact-msg').onclick = async () => {
     $('contact-modal').classList.add('hidden');
     try { const cid = await chat.getOrCreateDirect(p.id); await loadConversations(); await openConversation(cid); } catch (e) { toast(e.message); }

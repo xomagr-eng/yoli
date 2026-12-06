@@ -75,6 +75,10 @@
           <span>Το όνομά σου</span>
           <input type="text" id="au-name" placeholder="π.χ. Μαρία" autocomplete="name" />
         </label>
+        <label class="field field-phone hidden">
+          <span>Κινητό τηλέφωνο</span>
+          <input type="tel" id="au-phone" placeholder="π.χ. 6901234567" autocomplete="tel" inputmode="tel" />
+        </label>
         <label class="field">
           <span>Email</span>
           <input type="email" id="au-email" placeholder="you@example.com" autocomplete="email" required />
@@ -224,9 +228,12 @@
       <div class="pf-avatar-row">
         <div class="avatar avatar-lg" id="pf-avatar-current">?</div>
       </div>
-      <span class="pf-label">Διάλεξε εικονίδιο</span>
+      <button class="pf-upload" id="pf-upload-btn" type="button">📷 Ανέβασε δική σου φωτό</button>
+      <input type="file" id="pf-upload-input" hidden accept="image/*" />
+      <span class="pf-label">ή διάλεξε εικονίδιο</span>
       <div class="avatar-grid" id="avatar-grid"></div>
       <label class="field"><span>Όνομα εμφάνισης</span><input type="text" id="pf-name" /></label>
+      <label class="field"><span>Κινητό τηλέφωνο</span><input type="tel" id="pf-phone" inputmode="tel" placeholder="π.χ. 6901234567" /></label>
       <label class="field"><span>Λίγα λόγια</span><input type="text" id="pf-about" /></label>
       <div class="pc-row"><span>Εμφάνιση «λίγα λόγια» στους άλλους<small>Όνομα & εικονίδιο είναι πάντα ορατά</small></span><div class="pc-switch" id="pf-showabout"></div></div>
       <div class="pc-row"><span>Επιβεβαιώσεις ανάγνωσης (✓✓)<small>Αμοιβαίο: αν κλείσει, ούτε εσύ βλέπεις</small></span><div class="pc-switch" id="pf-receipts"></div></div>
