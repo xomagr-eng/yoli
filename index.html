@@ -125,6 +125,7 @@
         <button data-action="melody">🎵 Μελωδία ειδοποίησης</button>
         <button data-action="push" id="menu-push">🔔 Ειδοποιήσεις push</button>
         <button data-action="install" id="menu-install" class="hidden">📲 Εγκατάσταση εφαρμογής</button>
+        <button data-action="hood">🏘️ Γειτονιά (Πλατεία)</button>
         <button data-action="meetings">📅 Συναντήσεις</button>
         <button data-action="theme">🎨 Χρώματα & θέμα</button>
         <button data-action="parental">🛡️ Γονικός έλεγχος</button>
@@ -344,6 +345,43 @@
         <button class="sos-setup-link" id="sos-setup-open">⚙️ Ρύθμιση επαφών</button>
         <button class="sos-close" id="sos-close">Κλείσιμο</button>
       </div>
+    </div>
+  </div>
+
+  <!-- ============ ΓΕΙΤΟΝΙΑ / ΠΛΑΤΕΙΑ ============ -->
+  <div class="hood-screen hidden" id="hood-screen">
+    <header class="hood-head">
+      <button class="icon-btn" id="btn-hood-back" title="Πίσω">←</button>
+      <div class="hood-title"><strong>🏘️ Γειτονιά</strong><span class="chat-sub">Η πλατεία της γειτονιάς σου</span></div>
+      <button class="icon-btn" id="btn-hood-map" title="Χάρτης">🗺️</button>
+    </header>
+    <div class="hood-tabs" id="hood-tabs">
+      <button class="hood-tab active" data-tab="feed">📋 Αγγελίες</button>
+      <button class="hood-tab" data-tab="events">🎉 Εκδηλώσεις</button>
+      <button class="hood-tab" data-tab="map">🗺️ Χάρτης</button>
+    </div>
+    <div class="hood-filters" id="hood-filters"></div>
+    <div class="hood-body">
+      <div class="hood-feed" id="hood-feed"></div>
+      <div class="hood-map hidden" id="hood-map"></div>
+    </div>
+    <button class="hood-fab" id="hood-fab" title="Νέα αγγελία">＋</button>
+  </div>
+
+  <!-- ============ MODAL: νέα αγγελία γειτονιάς ============ -->
+  <div class="modal-overlay hidden" id="hood-compose">
+    <div class="modal">
+      <header class="modal-head">
+        <h3>＋ Νέα αγγελία</h3>
+        <button class="icon-btn" id="btn-close-hood">✕</button>
+      </header>
+      <div class="hood-kinds" id="hood-kinds"></div>
+      <label class="field"><span>Τίτλος</span><input type="text" id="hc-title" placeholder="π.χ. Ψάχνω μπέιμπι σίτερ για Σάββατο" maxlength="120"></label>
+      <label class="field"><span>Λεπτομέρειες (προαιρετικό)</span><textarea id="hc-body" rows="3" placeholder="Γράψε λίγα λόγια…"></textarea></label>
+      <label class="field"><span>Περιοχή/Γειτονιά (προαιρετικό)</span><input type="text" id="hc-area" placeholder="π.χ. Πλατεία Αμερικής"></label>
+      <label class="field hc-when hidden"><span>Πότε (εκδήλωση)</span><input type="datetime-local" id="hc-when"></label>
+      <label class="hc-loc"><input type="checkbox" id="hc-geo"> 📍 Πρόσθεσε την τρέχουσα θέση μου (για τον χάρτη)</label>
+      <button class="btn-primary" id="hc-save">Δημοσίευση</button>
     </div>
   </div>
 

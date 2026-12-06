@@ -227,6 +227,32 @@ create policy pv_insert on public.profile_views for insert to authenticated with
 drop policy if exists pv_select on public.profile_views;
 create policy pv_select on public.profile_views for select to authenticated using (viewed_id = auth.uid());
 
+-- ---------- 7. NEIGHBORHOOD (Γειτονιά/Πλατεία: κοινός πίνακας αγγελιών) ----------
+create table if not exists public.neighborhood_posts (
+  id          uuid primary key default gen_random_uuid(),
+  author_id   uuid not null references public.profiles(id) on delete cascade,
+  kind        text not null default 'help' check (kind in ('help','offer','event','notice','lost','care')),
+  title       text not null,
+  body        text,
+  area        text,                 -- περιοχή/γειτονιά (ελεύθερο κείμενο)
+  lat         double precision,     -- προαιρετική θέση (για χάρτη)
+  lng         double precision,
+  event_at    timestamptz,          -- μόνο για εκδηλώσεις/συναντήσεις
+  created_at  timestamptz not null default now()
+);
+create index if not exists idx_hood_created on public.neighborhood_posts(created_at desc);
+
+alter table public.neighborhood_posts enable row level security;
+-- Όλοι οι συνδεδεμένοι βλέπουν όλες τις αγγελίες της γειτονιάς
+drop policy if exists hood_select on public.neighborhood_posts;
+create policy hood_select on public.neighborhood_posts for select to authenticated using (true);
+drop policy if exists hood_insert on public.neighborhood_posts;
+create policy hood_insert on public.neighborhood_posts for insert to authenticated with check (author_id = auth.uid());
+drop policy if exists hood_update on public.neighborhood_posts;
+create policy hood_update on public.neighborhood_posts for update to authenticated using (author_id = auth.uid()) with check (author_id = auth.uid());
+drop policy if exists hood_delete on public.neighborhood_posts;
+create policy hood_delete on public.neighborhood_posts for delete to authenticated using (author_id = auth.uid());
+
 -- ============================================================
 --  REALTIME: ενεργοποίηση broadcast αλλαγών
 -- ============================================================
@@ -235,6 +261,7 @@ alter publication supabase_realtime add table public.conversation_members;
 alter publication supabase_realtime add table public.meetings;
 alter publication supabase_realtime add table public.profile_views;
 alter publication supabase_realtime add table public.message_reactions;
+alter publication supabase_realtime add table public.neighborhood_posts;
 
 -- ============================================================
 --  STORAGE: bucket για συνημμένα (φωτο/αρχεία)  [Φάση 3]
@@ -248,6 +275,12 @@ create policy att_read on storage.objects for select to authenticated
   using (bucket_id = 'attachments');
 drop policy if exists att_write on storage.objects;
 create policy att_write on storage.objects for insert to authenticated
-  with check (bucket_id = 'attachments' and owner = auth.uid());
+  with check (bucket_id = 'attachments');
+drop policy if exists att_update on storage.objects;
+create policy att_update on storage.objects for update to authenticated
+  using (bucket_id = 'attachments') with check (bucket_id = 'attachments');
+drop policy if exists att_delete on storage.objects;
+create policy att_delete on storage.objects for delete to authenticated
+  using (bucket_id = 'attachments');
 
 -- Τέλος schema.

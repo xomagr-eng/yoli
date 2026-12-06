@@ -1,5 +1,5 @@
 // Service Worker — offline app shell (τα μηνύματα χρειάζονται δίκτυο)
-const CACHE = 'yoli-v22';
+const CACHE = 'yoli-v23';
 const SHELL = [
   './',
   './index.html',
@@ -18,6 +18,7 @@ const SHELL = [
   './js/parental.js',
   './js/sos.js',
   './js/push.js',
+  './js/neighborhood.js',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-180.png',

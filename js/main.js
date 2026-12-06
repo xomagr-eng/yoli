@@ -11,6 +11,7 @@ import { room } from './room.js';
 import { gamify } from './gamify.js';
 import { parental } from './parental.js';
 import { sos, EMERGENCY } from './sos.js';
+import { hood, HOOD_KINDS, kindOf } from './neighborhood.js';
 import { push } from './push.js';
 import { AVATARS, avatarUri } from './avatars.js';
 import { THEMES, applyTheme, currentThemeId, initTheme, getCustom, setCustom, buildCustom } from './themes.js';
@@ -801,6 +802,7 @@ function wireAppUI() {
     if (act === 'theme') openThemeModal();
     if (act === 'profile') openProfile();
     if (act === 'meetings') openMeetings();
+    if (act === 'hood') openHood();
     if (act === 'parental') openParental();
     if (act === 'install') installApp();
     if (act === 'invite') openInvite();
@@ -821,6 +823,14 @@ function wireAppUI() {
   $('btn-close-sossetup').addEventListener('click', () => $('sos-setup').classList.add('hidden'));
   $('sos-addcontact').addEventListener('click', () => addSosContactRow());
   $('sos-save').addEventListener('click', saveSos);
+
+  // Γειτονιά / Πλατεία
+  $('btn-hood-back').addEventListener('click', closeHood);
+  $('btn-hood-map').addEventListener('click', () => switchHoodTab('map'));
+  $('hood-tabs').addEventListener('click', (e) => { const t = e.target.closest('.hood-tab'); if (t) switchHoodTab(t.dataset.tab); });
+  $('hood-fab').addEventListener('click', openHoodCompose);
+  $('btn-close-hood').addEventListener('click', () => $('hood-compose').classList.add('hidden'));
+  $('hc-save').addEventListener('click', saveHoodPost);
 
   // Νέα συνομιλία / ομάδα
   $('btn-new-chat').addEventListener('click', () => openPeople('chat'));
@@ -2162,6 +2172,161 @@ function startSosWatch() {
   }, null, { enableHighAccuracy: true, maximumAge: 10000 });
 }
 function stopSosWatch() { if (RS_SOS.watchId != null) { navigator.geolocation.clearWatch(RS_SOS.watchId); RS_SOS.watchId = null; } }
+
+// ============================================================
+//  ΓΕΙΤΟΝΙΑ / ΠΛΑΤΕΙΑ
+// ============================================================
+const HOOD = { tab: 'feed', filter: null, posts: [], sub: null, map: null, markers: [], kind: 'help', geo: null };
+
+function openHood() {
+  $('sidebar-menu').classList.add('hidden');
+  if (!IS_CONFIGURED) return toast('Χρειάζεται σύνδεση στο διαδίκτυο');
+  $('hood-screen').classList.remove('hidden');
+  renderHoodFilters();
+  switchHoodTab('feed');
+  loadHood();
+  if (!HOOD.sub) HOOD.sub = hood.subscribe(() => loadHood());
+}
+function closeHood() {
+  $('hood-screen').classList.add('hidden');
+}
+function switchHoodTab(tab) {
+  HOOD.tab = tab;
+  document.querySelectorAll('#hood-tabs .hood-tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === tab));
+  const showMap = tab === 'map';
+  $('hood-map').classList.toggle('hidden', !showMap);
+  $('hood-feed').classList.toggle('hidden', showMap);
+  $('hood-filters').classList.toggle('hidden', tab !== 'feed');
+  if (showMap) renderHoodMap();
+  else renderHoodFeed();
+}
+function renderHoodFilters() {
+  const box = $('hood-filters');
+  const chips = [{ id: null, label: 'Όλα', icon: '🏘️' }, ...HOOD_KINDS];
+  box.innerHTML = chips.map((k) =>
+    `<button class="hood-chip ${HOOD.filter === k.id ? 'active' : ''}" data-k="${k.id ?? ''}">${k.icon} ${esc(k.label)}</button>`).join('');
+  box.querySelectorAll('.hood-chip').forEach((el) => el.addEventListener('click', () => {
+    HOOD.filter = el.dataset.k || null;
+    renderHoodFilters();
+    renderHoodFeed();
+  }));
+}
+async function loadHood() {
+  try { HOOD.posts = await hood.list(); } catch (e) { toast('Σφάλμα: ' + e.message); return; }
+  if (HOOD.tab === 'map') renderHoodMap(); else renderHoodFeed();
+}
+function hoodVisible() {
+  let list = HOOD.posts;
+  if (HOOD.tab === 'events') list = list.filter((p) => p.kind === 'event');
+  else if (HOOD.filter) list = list.filter((p) => p.kind === HOOD.filter);
+  if (HOOD.tab === 'events') list = [...list].sort((a, b) => new Date(a.event_at || a.created_at) - new Date(b.event_at || b.created_at));
+  return list;
+}
+function hoodWhen(p) {
+  if (p.kind === 'event' && p.event_at) {
+    return '🗓️ ' + new Date(p.event_at).toLocaleString('el-GR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  }
+  return fmtDay(p.created_at) + ' · ' + fmtTime(p.created_at);
+}
+function renderHoodFeed() {
+  const box = $('hood-feed');
+  const list = hoodVisible();
+  if (!list.length) {
+    box.innerHTML = `<div class="hood-empty"><div class="hood-empty-ic">${HOOD.tab === 'events' ? '🎉' : '🏘️'}</div>
+      <p>${HOOD.tab === 'events' ? 'Καμία εκδήλωση ακόμη.' : 'Καμία αγγελία ακόμη.'}</p>
+      <p class="hood-empty-sub">Πάτα το ＋ για να γράψεις την πρώτη!</p></div>`;
+    return;
+  }
+  box.innerHTML = list.map((p) => {
+    const k = kindOf(p.kind);
+    const author = p.profiles?.display_name || 'Γείτονας';
+    const av = p.profiles?.avatar_url;
+    const mine = S.me && p.author_id === S.me.id;
+    return `<article class="hood-card" style="--k:${k.color}">
+      <div class="hood-card-top">
+        <span class="hood-kind-badge" style="background:${k.color}22;color:${k.color}">${k.icon} ${esc(k.label)}</span>
+        <span class="hood-when">${esc(hoodWhen(p))}</span>
+      </div>
+      <h4 class="hood-card-title">${esc(p.title)}</h4>
+      ${p.body ? `<p class="hood-card-body">${linkify(esc(p.body))}</p>` : ''}
+      ${p.area ? `<div class="hood-area">📍 ${esc(p.area)}</div>` : ''}
+      <div class="hood-card-foot">
+        <span class="hood-author"><span class="avatar sm">${avatarInner(av, author)}</span>${esc(author)}</span>
+        ${mine ? `<button class="hood-del" data-id="${p.id}" title="Διαγραφή">🗑️</button>` : ''}
+      </div>
+    </article>`;
+  }).join('');
+  box.querySelectorAll('.hood-del').forEach((el) => el.addEventListener('click', async () => {
+    if (!confirm('Διαγραφή αυτής της αγγελίας;')) return;
+    try { await hood.remove(el.dataset.id); toast('Διαγράφηκε'); loadHood(); } catch (e) { toast('Σφάλμα: ' + e.message); }
+  }));
+}
+async function renderHoodMap() {
+  const el = $('hood-map');
+  const withLoc = HOOD.posts.filter((p) => p.lat != null && p.lng != null && (HOOD.filter ? p.kind === HOOD.filter : true));
+  try {
+    await loadCss('https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css');
+    await loadScript('https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js');
+    const L = window.L;
+    if (!HOOD.map) {
+      HOOD.map = L.map(el).setView([37.9838, 23.7275], 13); // default Αθήνα
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(HOOD.map);
+    }
+    HOOD.markers.forEach((m) => HOOD.map.removeLayer(m));
+    HOOD.markers = [];
+    const pts = [];
+    withLoc.forEach((p) => {
+      const k = kindOf(p.kind);
+      const m = L.marker([p.lat, p.lng]).addTo(HOOD.map);
+      m.bindPopup(`<b>${k.icon} ${esc(p.title)}</b><br>${esc(p.area || '')}`);
+      HOOD.markers.push(m); pts.push([p.lat, p.lng]);
+    });
+    if (pts.length) HOOD.map.fitBounds(pts, { padding: [40, 40], maxZoom: 16 });
+    setTimeout(() => HOOD.map.invalidateSize(), 150);
+  } catch { toast('Ο χάρτης δεν φόρτωσε'); }
+  if (!withLoc.length) toast('Καμία αγγελία με θέση — πρόσθεσε θέση όταν γράφεις');
+}
+
+function openHoodCompose() {
+  HOOD.kind = HOOD.tab === 'events' ? 'event' : 'help';
+  HOOD.geo = null;
+  $('hc-title').value = ''; $('hc-body').value = ''; $('hc-area').value = '';
+  if ($('hc-when')) $('hc-when').value = '';
+  if ($('hc-geo')) $('hc-geo').checked = false;
+  renderHoodKinds();
+  $('hood-compose').classList.remove('hidden');
+}
+function renderHoodKinds() {
+  const box = $('hood-kinds');
+  box.innerHTML = HOOD_KINDS.map((k) =>
+    `<button type="button" class="hood-kind ${HOOD.kind === k.id ? 'active' : ''}" data-k="${k.id}" style="--k:${k.color}">${k.icon} ${esc(k.label)}</button>`).join('');
+  box.querySelectorAll('.hood-kind').forEach((el) => el.addEventListener('click', () => {
+    HOOD.kind = el.dataset.k;
+    renderHoodKinds();
+  }));
+  document.querySelector('.hc-when').classList.toggle('hidden', HOOD.kind !== 'event');
+}
+async function saveHoodPost() {
+  const title = $('hc-title').value.trim();
+  if (!title) return toast('Δώσε τίτλο');
+  let lat = null, lng = null;
+  if ($('hc-geo') && $('hc-geo').checked) {
+    toast('Λήψη θέσης…');
+    try {
+      const loc = await sos.location();
+      if (loc) { lat = loc.lat; lng = loc.lng; }
+    } catch {}
+  }
+  let event_at = null;
+  if (HOOD.kind === 'event' && $('hc-when').value) event_at = new Date($('hc-when').value).toISOString();
+  try {
+    await hood.create({ kind: HOOD.kind, title, body: $('hc-body').value, area: $('hc-area').value, lat, lng, event_at });
+    $('hood-compose').classList.add('hidden');
+    toast('🏘️ Δημοσιεύτηκε στη Γειτονιά');
+    if (HOOD.kind === 'event') switchHoodTab('events');
+    loadHood();
+  } catch (e) { toast('Σφάλμα: ' + e.message); }
+}
 
 // go!
 boot();
