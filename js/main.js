@@ -341,7 +341,7 @@ async function openConversation(convId) {
   $('conversation').classList.remove('hidden');
   $('app-screen').classList.add('show-chat'); // κινητό
   // reset composer state από προηγούμενη συνομιλία
-  editTarget = null; $('msg-input').value = ''; clearReplyBar(); stopTyping(); $('typing-ind').classList.add('hidden');
+  editTarget = null; $('msg-input').value = ''; clearReplyBar(); stopTyping(); $('typing-ind').classList.add('hidden'); hideEmoji();
 
   $('chat-name').textContent = (conv.type === 'group' ? '👥 ' : '') + conv.title;
   $('chat-avatar').innerHTML = avatarInner(conv.avatar_url, conv.title);
@@ -709,7 +709,8 @@ function playPing() {
 // ============================================================
 function wireAppUI() {
   $('composer').addEventListener('submit', (e) => { e.preventDefault(); sendText(); });
-  $('btn-attach').addEventListener('click', () => $('file-input').click());
+  $('btn-emoji').addEventListener('click', toggleEmoji);
+  $('btn-attach').addEventListener('click', () => { hideEmoji(); $('file-input').click(); });
   $('file-input').addEventListener('change', (e) => { if (e.target.files[0]) sendAttachment(e.target.files[0]); e.target.value = ''; });
   $('btn-mic').addEventListener('click', toggleRecording);
   $('btn-rec-cancel').addEventListener('click', () => stopRecording(false));
@@ -1765,6 +1766,42 @@ function applyParental() {
   hide('btn-room', p.rules.noRooms);
   hide('btn-new-chat', p.rules.contactsOnly);
   hide('btn-new-group', p.rules.contactsOnly);
+}
+
+// ============================================================
+//  EMOJI PICKER (σαν Viber)
+// ============================================================
+const EMOJI_GROUPS = [
+  { name: '😊 Πρόσωπα', items: ['😀','😃','😄','😁','😆','😅','😂','🤣','🥲','😊','😇','🙂','🙃','😉','😌','😍','🥰','😘','😗','😙','😚','😋','😛','😝','😜','🤪','🤨','🧐','🤓','😎','🥳','🤩','😏','😒','😞','😔','😟','😕','🙁','☹️','😣','😖','😫','😩','🥺','😢','😭','😤','😠','😡','🤬','🤯','😳','🥵','🥶','😱','😨','😰','😥','😓','🤗','🤔','🤭','🤫','🤥','😶','😐','😑','😬','🙄','😯','😦','😮','😲','🥱','😴','🤤','😪','😵','🤐','🥴','🤢','🤮','🤧','😷','🤒','🤕','🤑','🤠','😈','👻','💀','👽','🤖','🎃','😺','😸','😹','😻','😼','😽','🙀','😿','😾'] },
+  { name: '👍 Χειρονομίες', items: ['👍','👎','👌','🤌','🤏','✌️','🤞','🤟','🤘','🤙','👈','👉','👆','👇','☝️','✋','🤚','🖐️','🖖','👋','🤝','🙏','💪','🦾','👏','🙌','👐','🤲','🤛','🤜','✊','👊','💅','👂','👃','👀','👁️','👅','👄','🧠','🦷'] },
+  { name: '❤️ Καρδιές', items: ['❤️','🧡','💛','💚','💙','💜','🖤','🤍','🤎','💔','❣️','💕','💞','💓','💗','💖','💘','💝','💟','❤️‍🔥','💋','💌'] },
+  { name: '✨ Σύμβολα', items: ['✨','⭐','🌟','💫','💥','🔥','🎉','🎊','🎈','🎁','💯','✅','❌','⚡','💡','🔔','🎵','🎶','💤','💦','💨','🕳️','💬','👑','🏆','🥇','🥈','🥉','🎯','🚀','⚽','🏀','🎮','🎲','🎸','🎤'] },
+  { name: '🐶 Ζώα & φύση', items: ['🐶','🐱','🐭','🐹','🐰','🦊','🐻','🐼','🐨','🐯','🦁','🐮','🐷','🐸','🐵','🙈','🙉','🙊','🐔','🐧','🐦','🦆','🦄','🐝','🦋','🐌','🐞','🐢','🐍','🐙','🐠','🐬','🐳','🌸','🌼','🌻','🌹','🌷','🌵','🌲','🍀','🌈','☀️','🌙','⭐','❄️','☔'] },
+  { name: '🍕 Φαγητό', items: ['🍕','🍔','🍟','🌭','🍿','🥪','🌮','🌯','🥗','🍝','🍜','🍣','🍤','🍳','🥞','🧇','🥓','🍗','🍖','🥩','🍰','🎂','🧁','🍩','🍪','🍫','🍬','🍭','🍦','🍉','🍓','🍌','🍎','🍇','🍺','🍻','🥂','🍷','🍸','☕','🍵','🥤','🧊'] },
+  { name: '✈️ Ταξίδι & γιορτές', items: ['✈️','🚗','🚕','🚌','🚑','🚒','🚓','🏍️','🚲','⛵','🚁','🏖️','🏔️','🏝️','🗺️','🧭','🎄','🎅','🤶','🎆','🎇','🧨','🎀','🎗️','🕯️','🎓','💍','👰','🤵'] },
+];
+let emojiBuilt = false;
+function buildEmojiPanel() {
+  const p = $('emoji-panel');
+  p.innerHTML = EMOJI_GROUPS.map((g) =>
+    `<div class="emoji-cat">${g.name}</div>` + g.items.map((e) => `<button type="button" tabindex="-1">${e}</button>`).join('')).join('');
+  p.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => insertEmoji(b.textContent)));
+  emojiBuilt = true;
+}
+function toggleEmoji() {
+  const p = $('emoji-panel');
+  if (p.classList.contains('hidden')) { if (!emojiBuilt) buildEmojiPanel(); p.classList.remove('hidden'); $('btn-emoji').textContent = '⌨️'; }
+  else { p.classList.add('hidden'); $('btn-emoji').textContent = '😊'; }
+}
+function hideEmoji() { $('emoji-panel').classList.add('hidden'); $('btn-emoji').textContent = '😊'; }
+function insertEmoji(em) {
+  const inp = $('msg-input');
+  const s = inp.selectionStart ?? inp.value.length;
+  const e = inp.selectionEnd ?? inp.value.length;
+  inp.value = inp.value.slice(0, s) + em + inp.value.slice(e);
+  const pos = s + em.length;
+  inp.focus(); try { inp.setSelectionRange(pos, pos); } catch {}
+  onTypingInput();
 }
 
 // ============================================================
