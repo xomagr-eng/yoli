@@ -1,0 +1,9 @@
+{
+  "appId": "app.yoli.family",
+  "appName": "Yoli",
+  "webDir": ".",
+  "server": { "androidScheme": "https" },
+  "plugins": {
+    "SplashScreen": { "launchShowDuration": 800, "backgroundColor": "#0e0f14" }
+  }
+}

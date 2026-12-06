@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#ec1e79" />
+  <title>Yoli — Δωρεάν μηνύματα για την οικογένεια</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icons/icon-32.png" sizes="32x32" type="image/png" />
+  <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png" />
+  <link rel="apple-touch-icon" href="icons/icon-180.png" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body data-theme="dark">
+
+  <div class="offline-banner hidden" id="offline-banner">⚠️ Χωρίς σύνδεση — τα μηνύματα θα σταλούν μόλις επανέλθει</div>
+
+  <!-- ============ ONBOARDING (καλωσόρισμα) ============ -->
+  <section class="onboard hidden" id="onboard">
+    <div class="ob-card">
+      <div class="ob-body" id="ob-body"></div>
+      <div class="ob-dots" id="ob-dots"></div>
+      <button class="btn-primary" id="ob-next">Επόμενο</button>
+      <button class="ob-skip" id="ob-skip">Παράλειψη</button>
+    </div>
+  </section>
+
+  <!-- ============ MODAL: πρόσκληση ============ -->
+  <div class="modal-overlay hidden" id="invite-modal">
+    <div class="modal">
+      <header class="modal-head"><h3>🔗 Πρόσκληση στο Yoli</h3><button class="icon-btn" id="btn-close-invite">✕</button></header>
+      <p class="theme-hint">Στείλε τον σύνδεσμο ή δείξε το QR — μόλις μπει, θα μπορεί να σε προσθέσει με ένα άγγιγμα.</p>
+      <canvas id="invite-qr" class="invite-qr"></canvas>
+      <div class="invite-link" id="invite-link"></div>
+      <div class="invite-actions">
+        <button class="btn-primary" id="invite-copy">📋 Αντιγραφή</button>
+        <button class="btn-primary" id="invite-share">📤 Κοινοποίηση</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ ΟΘΟΝΗ ΣΥΝΔΕΣΗΣ ============ -->
+  <section id="auth-screen" class="auth-screen hidden">
+    <button class="theme-fab" id="btn-theme-auth" title="Χρώματα & θέμα">🎨</button>
+    <div class="auth-card">
+      <div class="brand">
+        <img class="brand-logo" src="icons/icon-192.png" alt="Yoli" width="72" height="72" />
+        <h1>Yoli</h1>
+        <p class="brand-tag">Δωρεάν μηνύματα για την οικογένεια</p>
+      </div>
+
+      <div id="auth-config-warning" class="config-warning hidden">
+        ⚠️ Το Yoli δεν είναι ακόμη συνδεδεμένο με Supabase.<br>
+        Άνοιξε το <code>SETUP.md</code> για οδηγίες (5 λεπτά).
+      </div>
+
+      <div class="auth-tabs">
+        <button class="auth-tab active" data-tab="login">Σύνδεση</button>
+        <button class="auth-tab" data-tab="signup">Εγγραφή</button>
+      </div>
+
+      <form id="auth-form" class="auth-form" autocomplete="on">
+        <label class="field field-name hidden">
+          <span>Το όνομά σου</span>
+          <input type="text" id="au-name" placeholder="π.χ. Μαρία" autocomplete="name" />
+        </label>
+        <label class="field">
+          <span>Email</span>
+          <input type="email" id="au-email" placeholder="you@example.com" autocomplete="email" required />
+        </label>
+        <label class="field">
+          <span>Κωδικός</span>
+          <input type="password" id="au-pass" placeholder="τουλάχιστον 6 χαρακτήρες" autocomplete="current-password" required minlength="6" />
+        </label>
+        <div id="auth-error" class="auth-error hidden"></div>
+        <button type="submit" class="btn-primary" id="au-submit">Σύνδεση</button>
+      </form>
+    </div>
+    <footer class="auth-footer">Κρυπτογραφημένη μεταφορά • Χωρίς διαφημίσεις • Χωρίς παρακολούθηση</footer>
+  </section>
+
+  <!-- ============ ΚΥΡΙΑ ΕΦΑΡΜΟΓΗ ============ -->
+  <section id="app-screen" class="app hidden">
+    <!-- Αριστερή στήλη: λίστα συνομιλιών -->
+    <aside class="sidebar" id="sidebar">
+      <header class="sidebar-head">
+        <div class="me" id="me-chip">
+          <div class="avatar" id="me-avatar">?</div>
+          <div class="me-info">
+            <strong id="me-name">…</strong>
+            <span class="online-dot">συνδεδεμένος</span>
+          </div>
+        </div>
+        <div class="sidebar-actions">
+          <button class="sos-btn" id="btn-sos" title="Έκτακτη ανάγκη — SOS">🆘</button>
+          <button class="icon-btn" id="btn-new-chat" title="Νέα συνομιλία">✏️</button>
+          <button class="icon-btn" id="btn-new-group" title="Νέα ομάδα">👥</button>
+          <button class="icon-btn" id="btn-menu" title="Μενού">⋮</button>
+        </div>
+      </header>
+      <div class="search-box">
+        <input type="search" id="conv-search" placeholder="Αναζήτηση συνομιλίας…" />
+      </div>
+      <div class="conv-list" id="conv-list"></div>
+      <div class="sidebar-menu hidden" id="sidebar-menu">
+        <button data-action="profile">👤 Το προφίλ μου</button>
+        <button data-action="invite">🔗 Πρόσκληση (link/QR)</button>
+        <button data-action="push" id="menu-push">🔔 Ειδοποιήσεις push</button>
+        <button data-action="install" id="menu-install" class="hidden">📲 Εγκατάσταση εφαρμογής</button>
+        <button data-action="meetings">📅 Συναντήσεις</button>
+        <button data-action="theme">🎨 Χρώματα & θέμα</button>
+        <button data-action="parental">🛡️ Γονικός έλεγχος</button>
+        <button data-action="logout">🚪 Αποσύνδεση</button>
+      </div>
+    </aside>
+
+    <!-- Δεξιά στήλη: συζήτηση -->
+    <main class="chat-pane" id="chat-pane">
+      <div class="empty-chat" id="empty-chat">
+        <div class="empty-logo">💬</div>
+        <h2>Καλώς ήρθες στο Yoli</h2>
+        <p>Διάλεξε μια συνομιλία ή ξεκίνα νέα με το ✏️</p>
+      </div>
+
+      <div class="conversation hidden" id="conversation">
+        <header class="chat-head">
+          <button class="icon-btn back-btn" id="btn-back" title="Πίσω">←</button>
+          <div class="avatar" id="chat-avatar">?</div>
+          <div class="chat-title">
+            <strong id="chat-name">…</strong>
+            <span id="chat-subtitle" class="chat-sub"></span>
+          </div>
+          <div class="chat-head-actions">
+            <button class="icon-btn" id="btn-room" title="Δωμάτιο μελέτης/συνάντησης">📖</button>
+            <button class="icon-btn" id="btn-voice-call" title="Κλήση φωνής">📞</button>
+            <button class="icon-btn" id="btn-video-call" title="Βιντεοκλήση">🎥</button>
+          </div>
+        </header>
+
+        <div class="messages bgp" id="messages" data-bg="dots"></div>
+        <button class="scroll-bottom hidden" id="scroll-bottom" title="Πιο πρόσφατα">⌄<span class="sb-badge hidden" id="sb-badge"></span></button>
+
+        <div class="typing-ind hidden" id="typing-ind"></div>
+        <div class="reply-bar hidden" id="reply-bar">
+          <div class="rb-info"><span class="rb-name" id="rb-name"></span><span class="rb-text" id="rb-text"></span></div>
+          <button type="button" class="icon-btn" id="rb-cancel">✕</button>
+        </div>
+        <form class="composer" id="composer">
+          <button type="button" class="icon-btn" id="btn-attach" title="Επισύναψη">📎</button>
+          <input type="file" id="file-input" hidden accept="image/*,audio/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.zip" />
+          <input type="text" id="msg-input" placeholder="Γράψε μήνυμα…" autocomplete="off" />
+          <div class="rec-bar hidden" id="rec-bar">
+            <button type="button" class="icon-btn rec-cancel" id="btn-rec-cancel" title="Ακύρωση">🗑️</button>
+            <span class="rec-dot"></span>
+            <span id="rec-timer">0:00</span>
+            <span class="rec-hint">Ηχογράφηση…</span>
+          </div>
+          <button type="button" class="icon-btn" id="btn-mic" title="Ηχητικό μήνυμα">🎤</button>
+          <button type="submit" class="send-btn" id="btn-send" title="Αποστολή">➤</button>
+        </form>
+      </div>
+    </main>
+  </section>
+
+  <!-- ============ MODAL: επιλογή επαφών ============ -->
+  <div class="modal-overlay hidden" id="people-modal">
+    <div class="modal">
+      <header class="modal-head">
+        <h3 id="people-title">Νέα συνομιλία</h3>
+        <button class="icon-btn" id="btn-close-people">✕</button>
+      </header>
+      <input type="search" id="people-search" class="modal-search" placeholder="Αναζήτηση ονόματος…" />
+      <label class="field field-group-name hidden">
+        <span>Όνομα ομάδας</span>
+        <input type="text" id="group-name" placeholder="π.χ. Οικογένεια" />
+      </label>
+      <div class="people-list" id="people-list"></div>
+      <button class="btn-primary hidden" id="btn-create-group">Δημιουργία ομάδας</button>
+    </div>
+  </div>
+
+  <!-- ============ MODAL: στοιχεία μηνύματος (ποιος/πότε είδε) ============ -->
+  <div class="modal-overlay hidden" id="msginfo-modal">
+    <div class="modal">
+      <header class="modal-head">
+        <h3>ℹ️ Στοιχεία μηνύματος</h3>
+        <button class="icon-btn" id="btn-close-msginfo">✕</button>
+      </header>
+      <div id="msginfo-body"></div>
+    </div>
+  </div>
+
+  <!-- ============ MODAL: προφίλ επαφής ============ -->
+  <div class="modal-overlay hidden" id="contact-modal">
+    <div class="modal">
+      <header class="modal-head">
+        <h3>Προφίλ</h3>
+        <button class="icon-btn" id="btn-close-contact">✕</button>
+      </header>
+      <div id="contact-body"></div>
+      <button class="btn-primary" id="contact-msg">💬 Στείλε μήνυμα</button>
+    </div>
+  </div>
+
+  <!-- ============ MODAL: προφίλ ============ -->
+  <div class="modal-overlay hidden" id="profile-modal">
+    <div class="modal">
+      <header class="modal-head">
+        <h3>Το προφίλ μου</h3>
+        <button class="icon-btn" id="btn-close-profile">✕</button>
+      </header>
+      <div class="pf-avatar-row">
+        <div class="avatar avatar-lg" id="pf-avatar-current">?</div>
+      </div>
+      <span class="pf-label">Διάλεξε εικονίδιο</span>
+      <div class="avatar-grid" id="avatar-grid"></div>
+      <label class="field"><span>Όνομα εμφάνισης</span><input type="text" id="pf-name" /></label>
+      <label class="field"><span>Λίγα λόγια</span><input type="text" id="pf-about" /></label>
+      <div class="pc-row"><span>Εμφάνιση «λίγα λόγια» στους άλλους<small>Όνομα & εικονίδιο είναι πάντα ορατά</small></span><div class="pc-switch" id="pf-showabout"></div></div>
+      <div class="pc-row"><span>Επιβεβαιώσεις ανάγνωσης (✓✓)<small>Αμοιβαίο: αν κλείσει, ούτε εσύ βλέπεις</small></span><div class="pc-switch" id="pf-receipts"></div></div>
+      <div class="pc-row"><span>Εμφάνιση «τελευταία φορά online»<small>Αμοιβαίο: αν κλείσει, δεν βλέπεις των άλλων</small></span><div class="pc-switch" id="pf-lastseen"></div></div>
+      <button class="btn-primary" id="btn-save-profile">Αποθήκευση</button>
+      <span class="pf-label" style="margin-top:16px">👁️ Ποιοι είδαν το προφίλ σου</span>
+      <div class="pf-viewers" id="pf-viewers"></div>
+    </div>
+  </div>
+
+  <!-- ============ MODAL: θέματα/χρώματα ============ -->
+  <div class="modal-overlay hidden" id="theme-modal">
+    <div class="modal">
+      <header class="modal-head">
+        <h3>🎨 Χρώματα & θέμα</h3>
+        <button class="icon-btn" id="btn-close-theme">✕</button>
+      </header>
+      <div class="theme-scroll">
+        <p class="theme-hint">Διάλεξε έτοιμο θέμα, ή φτιάξε δικό σου — εφαρμόζεται αμέσως.</p>
+        <div class="theme-grid" id="theme-grid"></div>
+
+        <h4 class="theme-sec">🖌️ Δικό μου χρώμα</h4>
+        <div class="custom-row">
+          <label class="cu-field">Βάση
+            <select id="cu-base"><option value="dark">Σκούρα</option><option value="light">Ανοιχτή</option></select>
+          </label>
+          <label class="cu-field">Κύριο <input type="color" id="cu-accent" value="#e5187a"></label>
+          <label class="cu-field">Δεύτερο <input type="color" id="cu-accent2" value="#7b2ff7"></label>
+          <button class="btn-primary cu-apply" id="cu-apply">Εφαρμογή</button>
+        </div>
+
+        <h4 class="theme-sec">🖼️ Φόντο συνομιλίας</h4>
+        <div class="bg-grid" id="bg-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ MODAL: συναντήσεις ============ -->
+  <div class="modal-overlay hidden" id="meetings-modal">
+    <div class="modal">
+      <header class="modal-head">
+        <h3>📅 Συναντήσεις μελέτης</h3>
+        <button class="icon-btn" id="btn-close-meetings">✕</button>
+      </header>
+      <input id="mt-title" class="quiz-inp" placeholder="Τίτλος (π.χ. Μελέτη Μαθηματικών)" />
+      <select id="mt-conv" class="mt-select"></select>
+      <input id="mt-when" type="datetime-local" class="quiz-inp" />
+      <button class="btn-primary" id="mt-create">Προγραμμάτισε & ειδοποίησε</button>
+      <div class="mt-list" id="mt-list"></div>
+    </div>
+  </div>
+
+  <!-- ============ MODAL: γονικός έλεγχος ============ -->
+  <div class="modal-overlay hidden" id="parental-modal">
+    <div class="modal">
+      <header class="modal-head">
+        <h3>🛡️ Γονικός έλεγχος</h3>
+        <button class="icon-btn" id="btn-close-parental">✕</button>
+      </header>
+      <div id="parental-body"></div>
+    </div>
+  </div>
+
+  <!-- ============ ΟΘΟΝΗ SOS ============ -->
+  <div class="sos-screen hidden" id="sos-screen">
+    <div class="sos-inner">
+      <div class="sos-pulse">🆘</div>
+      <h2>Έκτακτη ανάγκη</h2>
+      <p id="sos-status">Διάλεξε ποιον να καλέσεις — ή στείλε τη θέση σου.</p>
+      <div class="sos-countdown hidden" id="sos-countdown">
+        <div class="sos-count-num" id="sos-count-num">10</div>
+        <div class="sos-count-txt">Ειδοποίηση σε δευτερόλεπτα… πάτα Άκυρο αν είσαι καλά.</div>
+        <button class="sos-count-cancel" id="sos-count-cancel">✋ Άκυρο</button>
+      </div>
+      <button class="sos-alert-btn" id="sos-send">📍 Στείλε θέση & ειδοποίηση</button>
+      <div class="sos-map hidden" id="sos-map"></div>
+      <a class="sos-sms hidden" id="sos-openmap" target="_blank" rel="noopener">🗺️ Άνοιξε σε Google Maps</a>
+      <div class="sos-after hidden" id="sos-after">
+        <a class="sos-sms" id="sos-sms" href="#">📩 SMS θέσης στις επαφές</a>
+        <button class="sos-safe" id="sos-safe">✅ Είμαι ασφαλής — ακύρωση συναγερμού</button>
+      </div>
+      <div class="sos-actions" id="sos-actions"></div>
+      <div class="sos-foot">
+        <button class="sos-setup-link" id="sos-setup-open">⚙️ Ρύθμιση επαφών</button>
+        <button class="sos-close" id="sos-close">Κλείσιμο</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ MODAL: ρύθμιση SOS ============ -->
+  <div class="modal-overlay hidden" id="sos-setup">
+    <div class="modal">
+      <header class="modal-head">
+        <h3>⚙️ Ρύθμιση έκτακτης ανάγκης</h3>
+        <button class="icon-btn" id="btn-close-sossetup">✕</button>
+      </header>
+      <span class="pf-label">Επαφές έκτακτης ανάγκης (γονείς, παππού/γιαγιά…)</span>
+      <div id="sos-contacts"></div>
+      <button class="link-btn" id="sos-addcontact" type="button">+ Πρόσθεσε επαφή</button>
+      <label class="field"><span>Ειδοποίησε ποια συνομιλία (οικογένεια)</span><select id="sos-conv" class="mt-select"></select></label>
+      <label class="field"><span>Σύνδεσμος «site» για ειδοποίηση (webhook URL — προαιρετικό)</span><input type="url" id="sos-webhook" placeholder="https://…"></label>
+      <label class="field"><span>Αντίστροφη μέτρηση πριν την ειδοποίηση (δευτερόλεπτα)</span><input type="number" id="sos-count-secs" min="0" max="30" value="10"></label>
+      <button class="btn-primary" id="sos-save">Αποθήκευση</button>
+      <p class="pc-note">Το SOS ΔΕΝ καλεί αυτόματα — ανοίγει τον τηλεφωνητή για να πατήσεις εσύ. 🤫 Αθόρυβο SOS: <b>τριπλό πάτημα στο εικονίδιό σου (πάνω αριστερά)</b> στέλνει κρυφά ειδοποίηση + θέση, χωρίς να ανοίξει η κόκκινη οθόνη.</p>
+    </div>
+  </div>
+
+  <!-- ============ MODAL: σύνοψη συνεδρίας ============ -->
+  <div class="modal-overlay hidden" id="recap-modal">
+    <div class="modal">
+      <header class="modal-head">
+        <h3>🧠 Σύνοψη συνεδρίας</h3>
+        <button class="icon-btn" id="btn-close-recap">✕</button>
+      </header>
+      <div class="recap-body" id="recap-body"></div>
+      <button class="btn-primary" id="btn-recap-copy">📋 Αντιγραφή</button>
+    </div>
+  </div>
+
+  <!-- ============ ΔΩΜΑΤΙΟ ΜΕΛΕΤΗΣ / ΣΥΝΑΝΤΗΣΗΣ ============ -->
+  <div class="room-screen hidden" id="room-screen">
+    <header class="room-head">
+      <button class="icon-btn" id="btn-room-leave" title="Έξοδος">←</button>
+      <div class="room-title">
+        <strong id="room-name">Δωμάτιο</strong>
+        <span id="room-count" class="chat-sub">1 άτομο</span>
+      </div>
+      <span class="xp-badge" id="xp-badge" title="Πόντοι μελέτης">⭐ 0</span>
+      <button class="icon-btn" id="btn-room-annotate" title="Δείκτης/μαρκαδόρος/πίνακας">✏️</button>
+      <button class="icon-btn" id="btn-room-timer" title="Χρονόμετρο μελέτης">⏱️</button>
+      <button class="icon-btn" id="btn-room-quiz" title="Κουίζ">❓</button>
+      <button class="icon-btn" id="btn-room-recap" title="Σύνοψη συνεδρίας">🧠</button>
+      <button class="icon-btn" id="btn-room-share" title="Μοίρασε βιβλίο/PDF">📖</button>
+      <button class="icon-btn" id="btn-room-qa" title="Ερωτήσεις">💬</button>
+      <input type="file" id="room-file" hidden accept=".pdf,.docx,.xlsx,.xls,.csv,.txt,.png,.jpg,.jpeg,.gif,.webp" />
+    </header>
+
+    <!-- Χρονόμετρο μελέτης (κοινό) -->
+    <div class="study-timer hidden" id="study-timer">
+      <span id="timer-display">25:00</span>
+      <span id="timer-label">Εστίαση</span>
+      <button class="tbtn" id="timer-focus">▶ 25′</button>
+      <button class="tbtn" id="timer-break">☕ 5′</button>
+      <button class="tbtn" id="timer-stop">⏹</button>
+    </div>
+
+    <div class="room-body">
+      <!-- Κοινό έγγραφο -->
+      <div class="room-doc">
+        <div class="doc-stage" id="doc-stage">
+          <div class="doc-empty" id="doc-empty">
+            <div class="empty-logo">📖</div>
+            <p>Κανένα βιβλίο ακόμη.<br>Πάτα 📖 πάνω για να μοιραστείς ένα PDF — όλοι θα το βλέπουν μαζί.</p>
+          </div>
+          <div class="doc-view hidden" id="doc-view">
+            <canvas id="pdf-canvas" class="hidden"></canvas>
+            <div class="doc-html hidden" id="doc-html"></div>
+          </div>
+          <canvas id="doc-overlay" class="doc-overlay hidden"></canvas>
+          <div class="ink-tools hidden" id="ink-tools">
+            <button class="ink-t active" data-tool="pointer" title="Δείκτης">👆</button>
+            <button class="ink-t" data-tool="marker" title="Μαρκαδόρος">🖍️</button>
+            <button class="ink-t" data-tool="pen" title="Στυλό">✏️</button>
+            <button class="ink-t" data-tool="board" title="Πίνακας (whiteboard)">🖼️</button>
+            <span class="ink-colors" id="ink-colors"></span>
+            <button class="ink-t" id="ink-clear" title="Καθάρισμα">🗑️</button>
+          </div>
+        </div>
+        <div class="doc-bar hidden" id="doc-bar">
+          <button class="icon-btn" id="pdf-prev" title="Προηγούμενη">◀</button>
+          <span id="pdf-page">1 / 1</span>
+          <button class="icon-btn" id="pdf-next" title="Επόμενη">▶</button>
+          <button class="icon-btn" id="doc-read" title="Ανάγνωση φωνής">🔊</button>
+          <span class="doc-presenter" id="doc-presenter"></span>
+          <label class="follow-toggle"><input type="checkbox" id="pdf-follow" checked> Ακολουθώ</label>
+        </div>
+      </div>
+
+      <!-- Βίντεο συμμετεχόντων -->
+      <div class="room-videos" id="room-videos"></div>
+
+      <!-- Κουίζ / flashcards -->
+      <aside class="room-qa room-quiz hidden" id="room-quiz">
+        <div class="qa-head">❓ Κουίζ <button class="icon-btn" id="btn-quiz-close">✕</button></div>
+        <div class="quiz-scroll">
+          <div class="quiz-live hidden" id="quiz-live"></div>
+          <div class="quiz-make" id="quiz-make">
+            <input id="quiz-q" class="quiz-inp" placeholder="Γράψε ερώτηση…" />
+            <div id="quiz-opts"></div>
+            <button class="link-btn" id="quiz-addopt" type="button">+ επιλογή</button>
+            <label class="flash-toggle"><input type="checkbox" id="quiz-flash"> Λειτουργία flashcard (χωρίς σκορ)</label>
+            <button class="btn-primary" id="quiz-send" type="button">Στείλε στην ομάδα</button>
+          </div>
+          <div class="quiz-board" id="quiz-board"></div>
+        </div>
+      </aside>
+
+      <!-- Ερωτήσεις/απαντήσεις -->
+      <aside class="room-qa hidden" id="room-qa">
+        <div class="qa-head">💬 Ερωτήσεις <button class="icon-btn" id="btn-qa-close">✕</button></div>
+        <div class="qa-messages" id="qa-messages"></div>
+        <form class="qa-composer" id="qa-composer">
+          <input type="text" id="qa-input" placeholder="Ρώτησε κάτι…" autocomplete="off" />
+          <button type="submit" class="send-btn">➤</button>
+        </form>
+      </aside>
+    </div>
+
+    <div class="room-hands hidden" id="room-hands"></div>
+    <div class="room-controls">
+      <button class="call-btn react" id="room-react-1" title="Like">👍</button>
+      <button class="call-btn react" id="room-react-2" title="Καρδιά">❤️</button>
+      <button class="call-btn react" id="room-react-3" title="Γέλιο">😂</button>
+      <button class="call-btn" id="room-hand" title="Σήκωσε χέρι">✋</button>
+      <button class="call-btn" id="room-mic" title="Μικρόφωνο">🎙️</button>
+      <button class="call-btn" id="room-cam" title="Κάμερα">🎥</button>
+      <button class="call-btn hangup" id="room-leave2" title="Αποχώρηση">📵</button>
+    </div>
+  </div>
+
+  <!-- ============ ΟΘΟΝΗ ΚΛΗΣΗΣ ============ -->
+  <div class="call-screen hidden" id="call-screen">
+    <video id="remote-video" class="remote-video" autoplay playsinline></video>
+    <video id="local-video" class="local-video" autoplay playsinline muted></video>
+    <div class="call-overlay">
+      <div class="call-peer">
+        <div class="avatar avatar-lg" id="call-avatar">?</div>
+        <h2 id="call-name">…</h2>
+        <p id="call-status">Κλήση…</p>
+      </div>
+      <div class="call-controls">
+        <button class="call-btn" id="btn-mute" title="Σίγαση">🎙️</button>
+        <button class="call-btn hidden" id="btn-cam" title="Κάμερα">🎥</button>
+        <button class="call-btn hangup" id="btn-hangup" title="Τερματισμός">📵</button>
+      </div>
+      <div class="call-incoming hidden" id="call-incoming">
+        <button class="call-btn answer" id="btn-answer" title="Απάντηση">✅</button>
+        <button class="call-btn hangup" id="btn-reject" title="Απόρριψη">❌</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ενέργειες μηνύματος (bottom sheet) -->
+  <div class="ma-overlay hidden" id="msg-actions">
+    <div class="ma-sheet">
+      <div class="ma-emojis" id="ma-emojis"></div>
+      <div class="ma-buttons" id="ma-buttons"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

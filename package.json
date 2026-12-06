@@ -1,0 +1,23 @@
+{
+  "name": "yoli",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Yoli — δωρεάν family messenger (PWA + Capacitor για Android/iOS)",
+  "scripts": {
+    "serve": "python -m http.server 5250",
+    "cap:init": "cap init Yoli app.yoli.family --web-dir .",
+    "cap:add:android": "cap add android",
+    "cap:add:ios": "cap add ios",
+    "cap:sync": "cap sync",
+    "cap:open:android": "cap open android",
+    "cap:open:ios": "cap open ios"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.1.0"
+  },
+  "dependencies": {
+    "@capacitor/core": "^6.1.0",
+    "@capacitor/android": "^6.1.0",
+    "@capacitor/ios": "^6.1.0"
+  }
+}

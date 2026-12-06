@@ -1,0 +1,16 @@
+{
+  "name": "Yoli — Μηνύματα οικογένειας",
+  "short_name": "Yoli",
+  "description": "Δωρεάν μηνύματα, φωτογραφίες και κλήσεις για την οικογένεια. Χωρίς διαφημίσεις.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0e0f14",
+  "theme_color": "#ec1e79",
+  "lang": "el",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
